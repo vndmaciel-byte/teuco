@@ -1,7 +1,7 @@
 {
   "name": "Teuco — tranca e truco",
   "short_name": "Teuco",
-  "start_url": "./",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0e3b2c",
   "theme_color": "#0e3b2c",
