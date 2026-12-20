@@ -221,3 +221,4 @@ button.meld.target { border-color: var(--gold); background: rgba(245,179,1,.18);
 }
 .played.prev { opacity: .6; }
 .played.prev.win { opacity: 1; }
+.tg { background: #2aabee; color: #fff; }

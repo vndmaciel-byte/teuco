@@ -229,12 +229,12 @@ function openMenu() {
   const inGame = st?.phase === 'game';
   modal(`<h2>Sala ${esc(room)}</h2>
     <div class="link-box">${esc(roomLink())}</div>
-    <div class="row"><button class="ghost grow" data-copy>Copiar link</button><a class="btn ghost grow" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Bora jogar ' + (GAMES[st?.game]?.name || '') + '? Entra aqui: ' + roomLink())}">WhatsApp</a></div>
+    ${shareRow(GAMES[st?.game]?.name || '')}
     <div><label for="rn">Seu nome</label><input type="text" id="rn" maxlength="20" value="${esc(me.name)}"></div>
     ${inGame ? '<button class="danger" data-end style="width:100%">Encerrar a partida e voltar para a sala</button>' : ''}
     <div class="row"><button class="ghost grow" data-home>Sair da sala</button><button class="primary grow" data-close>Fechar</button></div>`,
   (m, close) => {
-    m.querySelector('[data-copy]').onclick = () => copyLink();
+    bindShare(m, GAMES[st?.game]?.name || '');
     m.querySelector('[data-close]').onclick = () => {
       const v = m.querySelector('#rn').value.trim();
       if (v && v !== me.name) { me.name = v; store.set('name', v); net.rename(v); }
@@ -243,6 +243,22 @@ function openMenu() {
     m.querySelector('[data-home]').onclick = () => { close(); net.leave(); net = null; room = null; history.pushState(null, '', location.pathname); renderHome(); };
     const end = m.querySelector('[data-end]');
     if (end) end.onclick = () => { close(); confirmBox('Encerrar a partida para todos?', 'Encerrar', () => publish({ phase: 'lobby', game: st.game, target: st.target, seats: st.seats })); };
+  });
+}
+
+function shareRow(gameName) {
+  const text = `Bora jogar ${gameName}? Entra aqui:`;
+  const url = roomLink();
+  return `<div class="row share">
+    <a class="btn primary grow" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}">WhatsApp</a>
+    <a class="btn tg grow" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}">Telegram</a></div>
+    <div class="row share"><button class="ghost grow" data-copy>Copiar link</button>${navigator.share ? '<button class="ghost grow" data-share>Outros apps</button>' : ''}</div>`;
+}
+
+function bindShare(root, gameName) {
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = copyLink);
+  root.querySelectorAll('[data-share]').forEach(b => b.onclick = () => {
+    navigator.share({ title: 'Teuco', text: `Bora jogar ${gameName}?`, url: roomLink() }).catch(() => {});
   });
 }
 
@@ -291,7 +307,7 @@ function renderLobby() {
     <div class="panel stack">
       <h3>Chame os amigos</h3>
       <div class="link-box">${esc(roomLink())}</div>
-      <div class="row"><button class="ghost grow" id="copy">Copiar link</button><a class="btn primary grow" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Bora jogar ${g.name}? Entra aqui: ${roomLink()}`)}">Mandar no WhatsApp</a></div>
+      ${shareRow(g.name)}
     </div>
     <div><h3 style="margin-bottom:8px">Na sala (${list.length})</h3>
       <ul class="players">${list.map((p, i) => `<li><span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' (você)' : ''}<span class="tag">${i < n ? 'joga' : 'assiste'}</span></li>`).join('')}</ul></div>
@@ -300,7 +316,7 @@ function renderLobby() {
   </div>
   <div class="bar"><div class="in"><button class="primary" id="start" ${n ? '' : 'disabled'}>Começar ${n === 4 ? '(duplas)' : n === 2 ? '(mano a mano)' : ''}</button></div></div>`;
   bindTop();
-  app.querySelector('#copy').onclick = copyLink;
+  bindShare(app, g.name);
   app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => publish({ ...st, game: b.dataset.g }));
   app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => publish({ ...st, target: +b.dataset.t }));
   const sh = app.querySelector('#shuffle');
