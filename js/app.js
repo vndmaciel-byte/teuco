@@ -98,11 +98,14 @@ function renderHome() {
       <label for="code">Recebeu um código de sala?</label>
       <div class="row"><input type="text" id="code" class="grow" maxlength="8" autocapitalize="off" placeholder="ex.: k7p2q" style="flex:1"><button class="ghost" id="join">Entrar</button></div>
     </div>
-    <p class="muted" style="font-size:14px">Dá para jogar em 2 (mano a mano) ou em 4 (duas duplas). Não precisa instalar nem criar conta. No iPhone, toque em Compartilhar e depois em "Adicionar à Tela de Início" para virar um app.</p>
+    ${installCard()}
+    <p class="muted" style="font-size:14px">Dá para jogar em 2 (mano a mano) ou em 4 (duas duplas). Não precisa instalar nem criar conta.</p>
   </div>`;
   const nm = app.querySelector('#nm');
   nm.addEventListener('input', () => { me.name = nm.value.trim(); store.set('name', me.name); });
   app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => createRoom(b.dataset.game, b));
+  const ib = app.querySelector('#install');
+  if (ib) ib.onclick = async () => { const e = installEvt; installEvt = null; e.prompt(); try { await e.userChoice; } catch { /* cancelado */ } renderHome(); };
   app.querySelector('#join').onclick = () => {
     const c = app.querySelector('#code').value.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!c) return toast('Digite o código da sala.', 'err');
@@ -110,6 +113,20 @@ function renderHome() {
     history.pushState(null, '', `?s=${c}`);
     enterRoom(c, 0);
   };
+}
+
+// ---------- instalar como app
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!room) renderHome(); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installCard() {
+  if (isStandalone()) return '';
+  if (installEvt) return `<div class="panel install"><h3>Instale o Teuco no celular</h3><p class="muted">Fica com ícone na tela inicial e abre em tela cheia, como um app.</p><button class="primary" id="install" style="width:100%">Instalar o app</button></div>`;
+  if (isIOS()) return `<div class="panel install"><h3>Instale o Teuco no iPhone</h3>
+    <ol><li>Abra este site no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li><li>Role e toque em <b>Adicionar à Tela de Início</b>, depois em <b>Adicionar</b>.</li></ol>
+    <p class="muted">O ícone do Teuco aparece na tela inicial e abre em tela cheia, como um app.</p></div>`;
+  return `<div class="panel install"><h3>Instale o Teuco no celular</h3><p class="muted">No Chrome, toque no menu ⋮ e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p></div>`;
 }
 
 async function createRoom(game, btn) {
