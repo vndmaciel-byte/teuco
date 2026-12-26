@@ -114,3 +114,25 @@ for (let i = 0; i < 40; i++) {
 console.log('tranca ok', tot);
 for (let i = 0; i < 300; i++) simTruco(i % 2 ? 4 : 2);
 console.log('truco ok');
+
+// Trava: morto pego, sem canastra, baixar deixando 1 carta deve ser recusado.
+{
+  let s = newTranca(2, {}, rnd);
+  s = JSON.parse(JSON.stringify(s));
+  s.turn = 0; s.phase = 'play'; s.mortoTaken = [true, false]; s.mortos = [s.mortos[0]];
+  s.melds[0] = [];
+  s.hands[0] = ['4h0', '5h0', '6h0', '9c0'];
+  assert.throws(() => applyTranca(s, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] }), /uma carta só/);
+  // com 2 cartas sobrando pode
+  s.hands[0] = ['4h0', '5h0', '6h0', '9c0', 'Kd0'];
+  const ok = applyTranca(s, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] });
+  assert.strictEqual(ok.hands[0].length, 2);
+  // a carta que sobra completa canastra: permitido
+  s.melds[0] = [buildMeld(['4s0', '5s0', '6s0', '7s0', '8s0', '9s0'])];
+  s.hands[0] = ['Jc0', 'Jd0', 'Jh0', 'Ts0'];
+  const ok2 = applyTranca(s, 0, { t: 'meld', cards: ['Jc0', 'Jd0', 'Jh0'] });
+  assert.strictEqual(ok2.hands[0].length, 1);
+  const bat = applyTranca(ok2, 0, { t: 'add', meld: 0, cards: ['Ts0'] });
+  assert.strictEqual(bat.batida, 0);
+  console.log('trava ok');
+}

@@ -151,6 +151,17 @@ function endHand(s) {
   if (s.phase === 'gameOver') s.winner = s.scores.indexOf(best);
 }
 
+// Sem canastra e sem morto, não dá para ficar com 1 carta só: ela não pode ser descartada
+// (seria bater sem canastra) e a vez não passaria. Exceção: se ela completar uma canastra.
+function guardLastCard(s, p) {
+  if (s.phase !== 'play' || s.hands[p].length !== 1) return;
+  const team = teamOf(p, s.n);
+  if (mortoAvailable(s, team) || teamHasCanastra(s, team)) return;
+  const c = s.hands[p][0];
+  if (s.melds[team].some(m => { const nm = buildMeld([...m.cards, c]); return nm && isCanastra(nm); })) return;
+  fail('Assim você fica com uma carta só e sem canastra: não daria para descartar nem bater. Guarde pelo menos 2 cartas.');
+}
+
 function addToMeld(s, team, mi, cards) {
   const m = s.melds[team][mi];
   if (!m) fail('Escolha um jogo da sua dupla.');
@@ -212,6 +223,7 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
       s.drawn = null;
       s.phase = 'play';
       if (checkEmpty(s, p)) return trim(s);
+      guardLastCard(s, p);
       break;
     }
     case 'meld': {
@@ -222,6 +234,7 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
       s.melds[team].push(m);
       L('baixou um jogo');
       if (checkEmpty(s, p)) return trim(s);
+      guardLastCard(s, p);
       break;
     }
     case 'add': {
@@ -231,6 +244,7 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
       addToMeld(s, team, a.meld, a.cards);
       L('completou um jogo');
       if (checkEmpty(s, p)) return trim(s);
+      guardLastCard(s, p);
       break;
     }
     case 'discard': {
