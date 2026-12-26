@@ -122,7 +122,20 @@ console.log('truco ok');
   s.turn = 0; s.phase = 'play'; s.mortoTaken = [true, false]; s.mortos = [s.mortos[0]];
   s.melds[0] = [];
   s.hands[0] = ['4h0', '5h0', '6h0', '9c0'];
-  assert.throws(() => applyTranca(s, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] }), /uma carta só/);
+  const pen = applyTranca(s, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] });
+  assert.strictEqual(pen.hands[0].length, 4); assert.strictEqual(pen.melds[0].length, 0); assert.strictEqual(pen.mustDiscard, true);
+  assert.throws(() => applyTranca(pen, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] }), /perdeu a jogada/);
+  const after = applyTranca(pen, 0, { t: 'discard', card: '9c0' });
+  assert.strictEqual(after.turn, 1); assert.strictEqual(after.mustDiscard, false);
+  // jogo baixado antes nesta vez também volta, mas os de vezes anteriores ficam
+  {
+    const t = JSON.parse(JSON.stringify(s));
+    t.melds[0] = [buildMeld(['Qs0', 'Ks0', 'As0'])]; t.turnBase = JSON.parse(JSON.stringify(t.melds[0]));
+    t.hands[0] = ['7c0', '7d0', '7h0', '4h0', '5h0', '6h0', '9c0'];
+    const a1 = applyTranca(t, 0, { t: 'meld', cards: ['7c0', '7d0', '7h0'] });
+    const a2 = applyTranca(a1, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] });
+    assert.strictEqual(a2.melds[0].length, 1); assert.strictEqual(a2.hands[0].length, 7);
+  }
   // com 2 cartas sobrando pode
   s.hands[0] = ['4h0', '5h0', '6h0', '9c0', 'Kd0'];
   const ok = applyTranca(s, 0, { t: 'meld', cards: ['4h0', '5h0', '6h0'] });
@@ -135,4 +148,18 @@ console.log('truco ok');
   const bat = applyTranca(ok2, 0, { t: 'add', meld: 0, cards: ['Ts0'] });
   assert.strictEqual(bat.batida, 0);
   console.log('trava ok');
+}
+
+// Partida já travada: o jogador devolve o último jogo e consegue descartar.
+{
+  let s = JSON.parse(JSON.stringify(newTranca(2, {}, rnd)));
+  s.turn = 0; s.phase = 'play'; s.mortoTaken = [true, false]; s.mortos = [s.mortos[0]];
+  s.melds[0] = [buildMeld(['4h0', '5h0', '6h0'])];
+  s.hands[0] = ['9c0'];
+  assert.throws(() => applyTranca(s, 0, { t: 'discard', card: '9c0' }));
+  const r = applyTranca(s, 0, { t: 'rescue' });
+  assert.strictEqual(r.hands[0].length, 4); assert.strictEqual(r.melds[0].length, 0);
+  const d = applyTranca(r, 0, { t: 'discard', card: '9c0' });
+  assert.strictEqual(d.turn, 1);
+  console.log('destravar ok');
 }

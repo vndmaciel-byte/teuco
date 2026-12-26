@@ -1,5 +1,5 @@
 import { SUIT_SYMBOL, SUIT_NAME, isRed, label, rankOf, suitOf, teamOf, shuffle } from './cards.js';
-import { newTranca, applyTranca, buildMeld, isCanastra, isLimpa, lixoLocked, SEQ, nTeams } from './tranca.js';
+import { newTranca, applyTranca, buildMeld, isCanastra, isLimpa, lixoLocked, isStuck, SEQ, nTeams } from './tranca.js';
 import { newTruco, applyTruco, canRaise, RAISE_NAME } from './truco.js';
 import { connectRoom, probeBroker } from './net.js';
 
@@ -490,6 +490,12 @@ function renderTranca() {
       bar = `<div class="msg">${sel.length ? 'Para pegar o lixo, as cartas escolhidas têm que formar jogo com a de cima.' : 'Sua vez: compre do monte ou pegue o lixo.'}</div>
         <button class="ghost" data-a="lixo" ${g.lixo.length && !lixoLocked(g) ? '' : 'disabled'}>Pegar o lixo</button>
         <button class="primary" data-a="draw">Comprar do monte</button>`;
+    } else if (g.mustDiscard) {
+      bar = `<div class="msg">Sem canastra não dá para ficar com uma carta só. Seus jogos desta vez voltaram para a mão e você perdeu a jogada: descarte uma carta.</div>
+        <button class="primary" data-a="discard" ${sel.length === 1 ? '' : 'disabled'}>Descartar</button>`;
+    } else if (isStuck(g, my)) {
+      bar = `<div class="msg">Sem canastra você não pode bater com a última carta. Volte o último jogo para a mão (você perde a jogada) e descarte.</div>
+        <button class="primary" data-a="rescue">Voltar o jogo para a mão</button>`;
     } else {
       bar = `<div class="msg">${sel.length ? 'Baixe um jogo novo, toque num jogo de vocês para encaixar, ou descarte.' : 'Escolha cartas para baixar ou uma para descartar.'}</div>
         <button class="ghost" data-a="meld" ${buildMeld(sel) ? '' : 'disabled'}>Baixar jogo</button>
@@ -526,6 +532,7 @@ function renderTranca() {
     if (k === 'lixo') takeLixo(null);
     if (k === 'meld') act({ t: 'meld', cards: sel });
     if (k === 'discard') act({ t: 'discard', card: sel[0] });
+    if (k === 'rescue') act({ t: 'rescue' });
   });
   endOverlay();
 }

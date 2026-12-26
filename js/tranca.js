@@ -75,6 +75,7 @@ function deal(prev, rnd) {
   s.phase = 'draw';
   s.log = [{ s: -1, m: `Mão ${s.handNo} começou` }];
   for (let p = 0; p < s.n; p++) pullRed3(s, p);
+  markTurn(s);
   return s;
 }
 
@@ -112,6 +113,7 @@ function takeMorto(s, p) {
   s.hands[p] = s.mortos.shift();
   s.log.push({ s: p, m: 'pegou o morto' });
   pullRed3(s, p);
+  s.turnBase = clone(s.melds[team]);
 }
 
 // Mão vazia depois de baixar: pega o morto, bate ou é jogada inválida.
@@ -151,15 +153,37 @@ function endHand(s) {
   if (s.phase === 'gameOver') s.winner = s.scores.indexOf(best);
 }
 
-// Sem canastra e sem morto, não dá para ficar com 1 carta só: ela não pode ser descartada
-// (seria bater sem canastra) e a vez não passaria. Exceção: se ela completar uma canastra.
+// Guarda como estavam os jogos da dupla no começo da vez, para poder voltar tudo para a mão.
+function markTurn(s) {
+  s.turnBase = clone(s.melds[teamOf(s.turn, s.n)]);
+  s.mustDiscard = false;
+}
+
+// Regra da mesa: sem canastra (e sem morto) não dá para ficar com 1 carta só, porque ela não
+// poderia ser descartada. Se acontecer, tudo o que o jogador baixou nesta vez volta para a mão
+// e ele perde a jogada: só pode descartar. Exceção: a carta que sobra completa uma canastra.
 function guardLastCard(s, p) {
   if (s.phase !== 'play' || s.hands[p].length !== 1) return;
   const team = teamOf(p, s.n);
   if (mortoAvailable(s, team) || teamHasCanastra(s, team)) return;
   const c = s.hands[p][0];
   if (s.melds[team].some(m => { const nm = buildMeld([...m.cards, c]); return nm && isCanastra(nm); })) return;
-  fail('Assim você fica com uma carta só e sem canastra: não daria para descartar nem bater. Guarde pelo menos 2 cartas.');
+  returnTurnMelds(s, p);
+}
+
+function returnTurnMelds(s, p) {
+  const team = teamOf(p, s.n);
+  const base = s.turnBase || [];
+  const before = base.flatMap(m => m.cards);
+  const back = s.melds[team].flatMap(m => m.cards).filter(c => {
+    const i = before.indexOf(c);
+    if (i >= 0) { before.splice(i, 1); return false; }
+    return true;
+  });
+  s.melds[team] = clone(base);
+  s.hands[p].push(...back);
+  s.mustDiscard = true;
+  s.log.push({ s: p, m: 'ficaria com uma carta sem canastra: os jogos voltaram para a mão e ele perdeu a jogada' });
 }
 
 function addToMeld(s, team, mi, cards) {
@@ -168,6 +192,15 @@ function addToMeld(s, team, mi, cards) {
   const nm = buildMeld([...m.cards, ...cards]);
   if (!nm) fail('Essas cartas não encaixam nesse jogo.');
   s.melds[team][mi] = nm;
+}
+
+// Mesa travada (partidas de antes da correção): 1 carta, sem canastra e sem morto.
+export function isStuck(s, p) {
+  if (s.phase !== 'play' || s.turn !== p || s.hands[p].length !== 1) return false;
+  const team = teamOf(p, s.n);
+  if (mortoAvailable(s, team) || teamHasCanastra(s, team)) return false;
+  const c = s.hands[p][0];
+  return !s.melds[team].some(m => buildMeld([...m.cards, c]));
 }
 
 export const lixoLocked = s => s.lixo.length > 0 && isThree(s.lixo[s.lixo.length - 1]);
@@ -228,6 +261,7 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
     }
     case 'meld': {
       if (s.phase !== 'play') fail('Compre uma carta primeiro.');
+      if (s.mustDiscard) fail('Você perdeu a jogada: agora só pode descartar.');
       const m = buildMeld(a.cards || []);
       if (!m) fail('Não forma jogo: precisa de 3+ cartas em sequência do mesmo naipe (4 ao Ás) ou do mesmo número, com no máximo um 2.');
       takeFromHand(s, p, a.cards);
@@ -239,12 +273,25 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
     }
     case 'add': {
       if (s.phase !== 'play') fail('Compre uma carta primeiro.');
+      if (s.mustDiscard) fail('Você perdeu a jogada: agora só pode descartar.');
       if (!a.cards?.length) fail('Selecione as cartas.');
       takeFromHand(s, p, a.cards);
       addToMeld(s, team, a.meld, a.cards);
       L('completou um jogo');
       if (checkEmpty(s, p)) return trim(s);
       guardLastCard(s, p);
+      break;
+    }
+    case 'rescue': {
+      // devolve para a mão o último jogo baixado pela dupla, para destravar a vez
+      if (!isStuck(s, p)) fail('Não precisa devolver nada agora.');
+      const ms = s.melds[team];
+      const i = ms.length - 1;
+      if (i < 0) fail('Não há jogo para devolver.');
+      s.hands[p].push(...ms[i].cards);
+      ms.splice(i, 1);
+      s.mustDiscard = true;
+      L('voltou um jogo para a mão e perdeu a jogada');
       break;
     }
     case 'discard': {
@@ -256,6 +303,7 @@ export function applyTranca(prev, p, a, rnd = Math.random) {
       s.turn = (p + 1) % s.n;
       s.phase = 'draw';
       s.drawn = null;
+      markTurn(s);
       break;
     }
     default: fail('Jogada desconhecida.');
